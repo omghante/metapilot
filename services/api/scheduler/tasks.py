@@ -2,6 +2,9 @@
 Celery tasks for scheduler operations.
 Implements the core scheduler loop and job processing.
 
+Integrated with CORTEX adaptive retry engine — feeds success/failure signals
+back into the CPS engine after each batch send for adaptive retry decisions.
+
 NOTE: This module sets DJANGO_ALLOW_ASYNC_UNSAFE=true to allow Django ORM 
 operations in Celery workers using async pools (gevent/eventlet). This is
 safe because Celery tasks are designed to be synchronous and the ORM operations
@@ -9,6 +12,7 @@ are properly isolated per-request.
 """
 import os
 import logging
+import time
 from celery import shared_task
 from django.utils import timezone
 
@@ -211,6 +215,7 @@ def process_scheduler_job(self, job_id: str):
             cards=resolved_cards
         )
 
+        send_start = time.time()
         results = client.send_batch_with_components(
             recipients=recipient_data,
             template_name=api_template_name,
@@ -218,8 +223,10 @@ def process_scheduler_job(self, job_id: str):
             components=components,
             delay_between=0.2
         )
+        send_latency_ms = (time.time() - send_start) * 1000
     else:
         # === LEGACY V1 PATH: flat parameters (backward compatible) ===
+        send_start = time.time()
         results = client.send_batch(
             recipients=recipient_data,
             template_name=api_template_name,
@@ -229,16 +236,40 @@ def process_scheduler_job(self, job_id: str):
             button_params=job.button_params,
             delay_between=0.2  # 200ms between messages
         )
+        send_latency_ms = (time.time() - send_start) * 1000
 
     # Map results back to recipients
+    # CASCADE integration: check each result through the idempotency pipeline
     phone_to_recipient = {r.phone_number: r for r in recipients}
     sent_count = 0
     failed_count = 0
+    cascade_skipped = 0
+
+    cascade = _get_cascade_engine()
 
     for result in results:
         recipient = phone_to_recipient.get(result.phone)
         if not recipient:
             continue
+
+        # CASCADE: Check idempotency before recording result
+        if cascade and result.success:
+            from scheduler.services.cascade_engine import DeliveryEvent
+            event = DeliveryEvent(
+                event_id=f'{job_id}:{recipient.id}:{recipient.retry_count}',
+                recipient_id=str(recipient.id),
+                tenant_id=str(job.tenant_id),
+                action='SEND',
+                source='CELERY_TASK',
+            )
+            merge = cascade.process(event)
+            if not merge.accepted:
+                cascade_skipped += 1
+                logger.info(
+                    'CASCADE: Skipped %s — %s (%s)',
+                    result.phone, merge.action, merge.detail
+                )
+                continue  # Skip recording — already processed
 
         service.update_recipient_result(
             recipient=recipient,
@@ -254,11 +285,15 @@ def process_scheduler_job(self, job_id: str):
             failed_count += 1
             logger.warning(f'Failed to send to {result.phone}: {result.error_message}')
 
+    # Feed results into CORTEX CPS engine for adaptive retry decisions
+    _record_cortex_signals(sent_count, failed_count, send_latency_ms)
+
     # Log summary with message IDs for debugging delivery
     msg_ids = [r.message_id for r in results if r.success and r.message_id]
     logger.info(
-        f'Job {job_id}: {sent_count} sent, {failed_count} failed. '
-        f'Message IDs: {msg_ids}'
+        f'Job {job_id}: {sent_count} sent, {failed_count} failed, '
+        f'{cascade_skipped} cascade-skipped '
+        f'(latency={send_latency_ms:.0f}ms). Message IDs: {msg_ids}'
     )
 
     # Update job completion status
@@ -431,3 +466,107 @@ def debug_celery_ping():
     Used by HealthCheck API.
     """
     return "pong"
+
+
+@shared_task(name='scheduler.tasks.service_health_check')
+def service_health_check():
+    """
+    ROLLBACKX periodic health check — runs every 60s via Celery Beat.
+
+    Pings all critical services (Redis, PostgreSQL, Celery workers),
+    computes blast radius for any failures, and caches the report
+    in Redis for dashboard consumption.
+
+    Returns:
+        Dict with health report summary.
+    """
+    try:
+        from core.health import ServiceHealthMonitor
+        monitor = ServiceHealthMonitor()
+        report = monitor.check_health()
+        return {
+            'status': report.overall_status,
+            'healthy': report.healthy_count,
+            'degraded': report.degraded_count,
+            'down': report.down_count,
+            'failed_services': report.failed_services,
+            'blast_radius': report.blast_radius,
+            'recovery_order': report.recovery_order,
+            'check_ms': round(report.total_check_ms, 2),
+            'timestamp': report.checked_at,
+        }
+    except Exception as e:
+        logger.error('ROLLBACKX health check failed: %s', e)
+        return {
+            'status': 'ERROR',
+            'error': str(e),
+            'timestamp': timezone.now().isoformat(),
+        }
+
+
+# ──────────────────────────────────────────────────────
+#  CORTEX Integration Helper
+# ──────────────────────────────────────────────────────
+
+def _get_cascade_engine():
+    """
+    Get a CASCADE engine instance for idempotency checks.
+    Returns None if initialization fails (non-critical).
+    """
+    try:
+        import redis as redis_lib
+        from django.conf import settings
+        from scheduler.services.cascade_engine import CascadeEngine
+
+        redis_client = redis_lib.from_url(
+            getattr(settings, 'CELERY_BROKER_URL', 'redis://localhost:6379/0')
+        )
+        return CascadeEngine(redis_client=redis_client)
+    except Exception as e:
+        logger.debug('CASCADE engine init skipped: %s', e)
+        return None
+
+
+def _record_cortex_signals(sent_count: int, failed_count: int, latency_ms: float):
+    """
+    Feed batch send results into CORTEX CPS engine.
+
+    Called after every batch send to update the 5 CPS signals:
+    - Success → record_success (lowers failure rate, awards budget tokens)
+    - Failure → record_failure (raises failure rate, may trip circuit)
+
+    Args:
+        sent_count: Number of successfully sent messages.
+        failed_count: Number of failed messages.
+        latency_ms: Total batch send time in milliseconds.
+    """
+    try:
+        import redis as redis_lib
+        from django.conf import settings
+        from scheduler.services.cortex_retry import CortexRetryEngine
+
+        redis_client = redis_lib.from_url(
+            getattr(settings, 'CELERY_BROKER_URL', 'redis://localhost:6379/0')
+        )
+        cortex = CortexRetryEngine(redis_client=redis_client)
+
+        # Per-message average latency
+        total = sent_count + failed_count
+        avg_latency = latency_ms / max(total, 1)
+
+        # Record each outcome
+        for _ in range(sent_count):
+            cortex.record_success(avg_latency)
+        for _ in range(failed_count):
+            cortex.record_failure(avg_latency)
+
+        if total > 0:
+            logger.info(
+                'CORTEX signals recorded: %d success, %d failure, '
+                'avg_latency=%.0fms, CPS=%.4f, state=%s',
+                sent_count, failed_count, avg_latency,
+                cortex.get_cps(), cortex.get_system_state()
+            )
+    except Exception as e:
+        # CORTEX signal recording is non-critical — never block the task
+        logger.debug('CORTEX signal recording skipped: %s', e)

@@ -1,9 +1,11 @@
 """
 Core scheduler service for distributed message processing.
 Implements exact-time execution, distributed locking, and job management.
+
+Integrated with CORTEX adaptive retry engine for CPS-driven retry decisions.
 """
 import logging
-from typing import List
+from typing import List, Optional
 from django.db import transaction
 from django.db.models import Q, F
 from django.utils import timezone
@@ -34,7 +36,10 @@ class SchedulerService:
     # Server ID for distributed locking
     SERVER_ID = getattr(settings, 'SERVER_ID', 'server_01')
 
-    def fetch_due_jobs(self, limit: int = None) -> List[str]:
+    # CORTEX engine instance (lazily initialized)
+    _cortex_engine: Optional[object] = None
+
+    def fetch_due_jobs(self, limit: Optional[int] = None) -> List[str]:
         """
         Fetch due jobs with distributed locking.
 
@@ -99,9 +104,9 @@ class SchedulerService:
         self,
         recipient: SchedulerJobRecipient,
         success: bool,
-        message_id: str = None,
-        error_code: str = None,
-        error_message: str = None
+        message_id: Optional[str] = None,
+        error_code: Optional[str] = None,
+        error_message: Optional[str] = None
     ):
         """
         Update recipient with send result.
@@ -125,7 +130,7 @@ class SchedulerService:
 
         recipient.save()
 
-    def update_job_completion(self, job_id: str, error_message: str = None):
+    def update_job_completion(self, job_id: str, error_message: Optional[str] = None):
         """
         Update job status based on recipient results.
 
@@ -161,7 +166,7 @@ class SchedulerService:
             if job.retry_count < job.max_retries:
                 # Schedule retry
                 job.retry_count += 1
-                delay = self._get_retry_delay(job.retry_count)
+                delay = self._get_retry_delay(job.retry_count, job=job)
                 job.next_retry_at = timezone.now() + timezone.timedelta(seconds=delay)
                 job.status = SchedulerJobStatus.FAILED
                 job.error_message = error_message or 'All recipients failed'
@@ -176,12 +181,76 @@ class SchedulerService:
         # Update linked CampaignMessage status if exists
         self._update_campaign_message_status(job)
 
-    def _get_retry_delay(self, retry_count: int) -> int:
-        """Get retry delay for given retry count."""
+    def _get_retry_delay(self, retry_count: int, job: Optional[SchedulerJob] = None) -> int:
+        """
+        Get retry delay for given retry count.
+        
+        Uses CORTEX adaptive retry engine if available.
+        Falls back to simple exponential backoff delays.
+        
+        Args:
+            retry_count: Current retry attempt number.
+            job: Optional SchedulerJob instance for CORTEX priority mapping.
+        
+        Returns:
+            Delay in seconds before next retry.
+        """
+        # Try CORTEX-driven decision
+        if job is not None:
+            try:
+                cortex = self._get_cortex_engine()
+                if cortex is not None:
+                    decision = cortex.should_retry(job, retry_count)
+                    if decision.retry:
+                        logger.info(
+                            'CORTEX: Job %s retry #%d ALLOWED — '
+                            'delay=%.1fs, CPS=%.4f, state=%s, priority=%d/%d',
+                            job.id, retry_count, decision.delay_seconds,
+                            decision.cps, decision.system_state,
+                            decision.priority, decision.min_priority
+                        )
+                        return int(decision.delay_seconds)
+                    else:
+                        # CORTEX rejected the retry — but we still schedule it
+                        # with a longer delay to respect the CPS signal.
+                        # The job will be re-evaluated at retry time.
+                        logger.warning(
+                            'CORTEX: Job %s retry #%d REJECTED — '
+                            'reason=%s, CPS=%.4f, state=%s. '
+                            'Scheduling with max delay as fallback.',
+                            job.id, retry_count, decision.reason,
+                            decision.cps, decision.system_state
+                        )
+                        return self.RETRY_DELAYS[-1]  # Use max delay as fallback
+            except Exception as e:
+                logger.warning('CORTEX retry decision failed, using fallback: %s', e)
+
+        # Fallback: simple exponential backoff (current MetaPilot behavior)
         if retry_count <= 0:
             return self.RETRY_DELAYS[0]
         index = min(retry_count - 1, len(self.RETRY_DELAYS) - 1)
         return self.RETRY_DELAYS[index]
+
+    def _get_cortex_engine(self):
+        """
+        Get or lazily initialize the CORTEX retry engine.
+        
+        Returns:
+            CortexRetryEngine instance, or None if initialization fails.
+        """
+        if not hasattr(self, '_cortex_engine'):
+            try:
+                import redis as redis_lib
+                redis_client = redis_lib.from_url(
+                    getattr(settings, 'CELERY_BROKER_URL', 'redis://localhost:6379/0')
+                )
+                from scheduler.services.cortex_retry import CortexRetryEngine
+                self._cortex_engine = CortexRetryEngine(redis_client=redis_client)
+                logger.info('CORTEX retry engine initialized')
+            except Exception as e:
+                logger.warning('Failed to initialize CORTEX engine: %s', e)
+                self._cortex_engine = None
+        return self._cortex_engine
     
     def _update_campaign_message_status(self, job: SchedulerJob):
         """Update the linked CampaignMessage status based on job status."""
@@ -234,7 +303,7 @@ class SchedulerService:
         for job in stale_jobs:
             if job.retry_count < job.max_retries:
                 job.retry_count += 1
-                delay = self._get_retry_delay(job.retry_count)
+                delay = self._get_retry_delay(job.retry_count, job=job)
                 job.next_retry_at = timezone.now() + timezone.timedelta(seconds=delay)
                 job.status = SchedulerJobStatus.FAILED
                 job.error_message = 'Processing timeout - reset for retry'
@@ -253,7 +322,7 @@ class SchedulerService:
 
         return reset_count
 
-    def get_stats(self, tenant_id: str = None):
+    def get_stats(self, tenant_id: Optional[str] = None):
         """
         Get scheduler statistics.
 
@@ -304,17 +373,17 @@ class SchedulerService:
         template_name: str,
         scheduled_time,
         recipients: List[dict],
-        template_id: str = None,
+        template_id: Optional[str] = None,
         language_code: str = 'en_US',
-        header_image_url: str = None,
-        body_params: List[str] = None,
-        button_params: List[dict] = None,
+        header_image_url: Optional[str] = None,
+        body_params: Optional[List[str]] = None,
+        button_params: Optional[List[dict]] = None,
         campaign=None,
         priority: int = 5,
         max_retries: int = 3,
         template_type: str = 'standard',
-        header_data: dict = None,
-        cards_json: list = None,
+        header_data: Optional[dict] = None,
+        cards_json: Optional[list] = None,
     ) -> SchedulerJob:
         """
         Create a new scheduler job with recipients.
@@ -390,17 +459,17 @@ class SchedulerService:
         template_name: str,
         scheduled_time,
         recipients: List[dict],
-        template_id: str = None,
+        template_id: Optional[str] = None,
         language_code: str = 'en_US',
-        header_image_url: str = None,
-        body_params: List[str] = None,
-        button_params: List[dict] = None,
+        header_image_url: Optional[str] = None,
+        body_params: Optional[List[str]] = None,
+        button_params: Optional[List[dict]] = None,
         campaign=None,
         priority: int = 5,
         max_retries: int = 3,
         template_type: str = 'standard',
-        header_data: dict = None,
-        cards_json: list = None,
+        header_data: Optional[dict] = None,
+        cards_json: Optional[list] = None,
         batch_size: int = 1000
     ) -> List[SchedulerJob]:
         """
@@ -457,19 +526,49 @@ class SchedulerService:
             job = self.create_job(recipients=recipients, **job_kwargs)
             return [job]
         
-        # Split into batches
+        # RAPID: Use constraint-propagation allocation if available
+        allocation_result = None
+        try:
+            from campaigns.services.allocation_engine import CampaignAllocator
+            allocator = CampaignAllocator()
+            allocation_result = allocator.allocate(
+                total_recipients=total_recipients,
+                batch_size=batch_size,
+            )
+            logger.info(
+                'RAPID allocation: %d batches across %d workers '
+                '(forced=%d, variance=%.4f, solve=%.1fms)',
+                allocation_result.total_batches,
+                allocation_result.workers_used,
+                allocation_result.forced_count,
+                allocation_result.load_variance,
+                allocation_result.solve_time_ms,
+            )
+        except Exception as e:
+            logger.warning('RAPID allocation failed, using fallback: %s', e)
+
+        # Create jobs using RAPID assignments (or fallback to naive split)
         jobs = []
-        num_batches = (total_recipients + batch_size - 1) // batch_size  # Ceiling division
-        
-        logger.info(f'Splitting {total_recipients} recipients into {num_batches} jobs (batch_size={batch_size})')
-        
-        for i in range(num_batches):
-            start_idx = i * batch_size
-            end_idx = min(start_idx + batch_size, total_recipients)
-            batch_recipients = recipients[start_idx:end_idx]
+        if allocation_result and allocation_result.assignments:
+            for assignment in allocation_result.assignments:
+                batch_recipients = recipients[
+                    assignment.batch_id * batch_size:
+                    assignment.batch_id * batch_size + assignment.recipient_count
+                ]
+                job = self.create_job(recipients=batch_recipients, **job_kwargs)
+                jobs.append(job)
+        else:
+            # Fallback: naive batch splitting (current MetaPilot behavior)
+            num_batches = (total_recipients + batch_size - 1) // batch_size
+            logger.info(f'Splitting {total_recipients} recipients into {num_batches} jobs (batch_size={batch_size})')
             
-            job = self.create_job(recipients=batch_recipients, **job_kwargs)
-            jobs.append(job)
+            for i in range(num_batches):
+                start_idx = i * batch_size
+                end_idx = min(start_idx + batch_size, total_recipients)
+                batch_recipients = recipients[start_idx:end_idx]
+                
+                job = self.create_job(recipients=batch_recipients, **job_kwargs)
+                jobs.append(job)
         
         logger.info(f'Created {len(jobs)} parallel jobs for campaign')
         return jobs

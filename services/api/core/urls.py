@@ -10,7 +10,31 @@ from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView, Sp
 
 
 def health_check(request):
-    """Health check endpoint for deployment."""
+    """
+    Health check endpoint for deployment.
+
+    Basic: GET /health/ → {"status": "healthy"}
+    Deep:  GET /health/?deep=true → full ROLLBACKX service health report
+    """
+    if request.GET.get('deep') == 'true':
+        try:
+            from core.health import ServiceHealthMonitor
+            monitor = ServiceHealthMonitor()
+
+            # Try cached report first (updated every 60s by Celery Beat)
+            cached = monitor.get_cached_report()
+            if cached:
+                return JsonResponse(cached)
+
+            # Run fresh check if no cache
+            report = monitor.check_health()
+            return JsonResponse(report.to_dict())
+        except Exception as e:
+            return JsonResponse({
+                'status': 'ERROR',
+                'error': str(e),
+            }, status=500)
+
     return JsonResponse({'status': 'healthy', 'version': '1.0.0'})
 
 

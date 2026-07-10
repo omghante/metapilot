@@ -189,3 +189,66 @@ class SchedulerJobViewSet(viewsets.ModelViewSet):
 
         serializer = SchedulerJobRecipientSerializer(recipients, many=True)
         return Response(serializer.data)
+
+    @action(detail=True, methods=['post'], url_path='smart-retry')
+    def smart_retry(self, request, pk=None):
+        """
+        REFLUX-powered selective retry for failed jobs.
+
+        Instead of retrying ALL recipients, REFLUX analyzes which
+        recipients actually need reprocessing and skips those already
+        confirmed as delivered — reducing redundant API calls.
+
+        Returns:
+            Recovery plan with reduction metrics + re-queued job info.
+        """
+        job = self.get_object()
+
+        if job.status not in [SchedulerJobStatus.FAILED, SchedulerJobStatus.PARTIAL_FAILURE]:
+            return Response(
+                {'error': 'Can only smart-retry failed or partial failure jobs'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        try:
+            from .services.reflux_recovery import SelectiveRecoveryEngine
+
+            reflux = SelectiveRecoveryEngine()
+            plan = reflux.recover(job)
+
+            if not plan.has_work:
+                return Response({
+                    'message': 'No recovery needed — all recipients already confirmed',
+                    'job_id': str(job.id),
+                    'plan': {
+                        'total_recipients': plan.total_recipients,
+                        'skip_count': plan.skip_count,
+                        'recovery_count': 0,
+                        'reduction_percent': plan.reduction_percent,
+                        'webhook_confirmed': plan.webhook_confirmed_count,
+                    }
+                })
+
+            # Execute the recovery
+            recovered_job = reflux.execute_recovery(plan)
+
+            return Response({
+                'message': f'REFLUX selective retry scheduled — {plan.reduction_percent:.0f}% reduction',
+                'job_id': str(job.id),
+                'plan': {
+                    'total_recipients': plan.total_recipients,
+                    'skip_count': plan.skip_count,
+                    'recovery_count': plan.recovery_count,
+                    'reduction_percent': plan.reduction_percent,
+                    'webhook_confirmed': plan.webhook_confirmed_count,
+                },
+                'stats': reflux.get_stats(),
+            })
+
+        except Exception as e:
+            logger.error('REFLUX smart-retry failed: %s', e)
+            return Response(
+                {'error': f'Smart retry failed: {str(e)}'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+            )
+

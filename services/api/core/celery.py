@@ -33,6 +33,11 @@ app.conf.beat_schedule = {
         'task': 'templates.tasks.sync_all_tenant_templates',
         'schedule': 300.0,  # Every 5 minutes - keeps template statuses fresh
     },
+    'rollbackx-health-check': {
+        'task': 'scheduler.tasks.service_health_check',
+        'schedule': 60.0,  # Every 60 seconds — ROLLBACKX health monitor
+        'options': {'queue': 'scheduler'}
+    },
 }
 
 
