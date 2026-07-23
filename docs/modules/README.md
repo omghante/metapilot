@@ -4,15 +4,15 @@ Welcome to the **Backend Modules** section of the MetaPilot documentation. Every
 
 ## Core Modules Index
 
-- **[users Module](modules/users.md)**: Custom User model, 4-tier roles (`UserRole`), managers, setup views, and CLI scripts.
-- **[tenants Module](modules/tenants.md)**: Tenants, Agencies, `TenantConfig`, Fernet AES-256 encryption, `TenantMiddleware`, and `AuditLog`.
-- **[campaigns Module](modules/campaigns.md)**: WhatsApp broadcast marketing campaigns, recipient targeting, and campaign states.
-- **[templates Module](modules/templates.md)**: WhatsApp HSM message templates, placeholders, and approval statuses.
-- **[messaging Module](modules/messaging.md)**: Customer conversations, inbound/outbound messages, and media handling.
-- **[inbox Module](modules/inbox.md)**: Realtime agent inbox, Django Channels WebSockets, consumers, and event groups.
-- **[chatbot Module](modules/chatbot.md)**: Platform AI assistant, WhatsApp AI auto-responders, and OpenRouter integration.
-- **[scheduler Module](modules/scheduler.md)**: Celery task runner, Cron schedules, and Token Bucket rate limiter.
-- **[notifications Module](modules/notifications.md)**: System alerts, unread counter badges, and notification triggers.
+- **[users Module](users.md)**: Custom User model, 4-tier roles (`UserRole`), managers, setup views, and CLI scripts.
+- **[tenants Module](tenants.md)**: Tenants, Agencies, `TenantConfig`, Fernet AES-256 encryption, `TenantMiddleware`, and `AuditLog`.
+- **[campaigns Module](campaigns.md)**: WhatsApp broadcast marketing campaigns, recipient targeting, and campaign states.
+- **[templates Module](templates.md)**: WhatsApp HSM message templates, placeholders, and approval statuses.
+- **[messaging Module](messaging.md)**: Customer conversations, inbound/outbound messages, and media handling.
+- **[inbox Module](inbox.md)**: Realtime agent inbox, Django Channels WebSockets, consumers, and event groups.
+- **[chatbot Module](chatbot.md)**: Platform AI assistant, WhatsApp AI auto-responders, and OpenRouter integration.
+- **[scheduler Module](scheduler.md)**: Celery task runner, Cron schedules, and Token Bucket rate limiter.
+- **[notifications Module](notifications.md)**: System alerts, unread counter badges, and notification triggers.
 
 ---
 

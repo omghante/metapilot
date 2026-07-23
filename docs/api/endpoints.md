@@ -7,7 +7,7 @@ This document is the definitive REST API endpoint reference for MetaPilot. It de
 ## 1. Authentication Endpoints (`/api/auth/`)
 
 ### 1.1 User Login
-Authenticates user credentials and issues a pair of JWT Access (15-min TTL) and Refresh (7-day TTL) tokens.
+Authenticates user credentials and issues a pair of JWT Access (60-min TTL) and Refresh (7-day TTL) tokens.
 
 - **HTTP Method**: `POST`
 - **Path**: `/api/auth/login/`

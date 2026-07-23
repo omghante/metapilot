@@ -2,7 +2,7 @@
 
 **MetaPilot** is an enterprise-grade, Multi-Tenant SaaS platform engineered for **WhatsApp Business Automation**, **AI-Powered Customer Engagement**, **High-Throughput Broadcast Campaigns**, and **Realtime Omnichannel Messaging**.
 
-Designed with a **Modular Monolith** backend architecture (Django 6 ASGI + Daphne) and a modern **Next.js 16 (Turbopack)** frontend, MetaPilot enables marketing agencies and enterprise client accounts to manage Meta WhatsApp Business API channels at scale.
+Designed with a **Modular Monolith** backend architecture (Django 5 ASGI + Daphne) and a modern **Next.js 16 (Turbopack)** frontend, MetaPilot enables marketing agencies and enterprise client accounts to manage Meta WhatsApp Business API channels at scale.
 
 ---
 
@@ -38,7 +38,7 @@ Designed with a **Modular Monolith** backend architecture (Django 6 ASGI + Daphn
 ## Technology Stack
 
 - **Frontend**: Next.js 16 (React 19, Turbopack, Vanilla CSS, TypeScript).
-- **Backend API**: Python 3.14 / 3.11, Django 6.0, Django REST Framework, SimpleJWT.
+- **Backend API**: Python 3.14 / 3.11, Django 5.0, Django REST Framework, SimpleJWT.
 - **ASGI & WebSockets**: Daphne 4.0, Django Channels 4.0, Redis 7.0+.
 - **Background Worker & Scheduler**: Celery 5.3, Django Celery Beat.
 - **Database**: SQLite (Local Dev) / PostgreSQL 15+ (Production).

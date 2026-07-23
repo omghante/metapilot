@@ -10,7 +10,7 @@ Comprehensive installation instructions for MetaPilot across Linux, macOS, and W
 | :--- | :--- | :--- | :--- |
 | **Node.js** | v18.0.0 | v20.x LTS | Next.js 16 Frontend Runtime |
 | **Yarn** | v1.22.x | v1.22.22 | Node Package Manager |
-| **Python** | v3.11.0 | v3.14.x / v3.11.x | Django 6.0 Backend API |
+| **Python** | v3.11.0 | v3.14.x / v3.11.x | Django 5.0 Backend API |
 | **Redis** | v6.2.0 | v7.2.x | Celery Broker & Channels Layer |
 | **PostgreSQL** *(Prod)* | v14.0 | v16.x | Production Relational Database |
 | **Git** | v2.30.0 | Latest | Source Control |

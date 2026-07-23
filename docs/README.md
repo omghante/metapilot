@@ -33,7 +33,7 @@ Welcome to the official technical documentation portal for **MetaPilot** — an 
 
 ```mermaid
 graph TD
-    Client["Client Web App (Next.js 16)"] -->|REST / JWT| API["Django 6 ASGI (Daphne)"]
+    Client["Client Web App (Next.js 16)"] -->|REST / JWT| API["Django 5 ASGI (Daphne)"]
     Client -->|WebSocket| Channels["Django Channels (WebSockets)"]
     API --> DB[(SQLite / PostgreSQL)]
     Channels <--> Redis[(Redis Channel Layer)]
@@ -47,6 +47,6 @@ graph TD
 
 ## Governance & Security
 
-- [Security Policy](file:///run/media/omghante/storage1/Github@omghante/metapilot/SECURITY.md) — Responsible disclosure and vulnerability management.
-- [Contribution Guidelines](file:///run/media/omghante/storage1/Github@omghante/metapilot/CONTRIBUTING.md) — Git workflow, branch naming, and pull request standards.
+- [Security Policy](../SECURITY.md) — Responsible disclosure and vulnerability management.
+- [Contribution Guidelines](../CONTRIBUTING.md) — Git workflow, branch naming, and pull request standards.
 - [Documentation Style Guide](developer/documentation-style.md) — Conventions for adding or updating documentation.

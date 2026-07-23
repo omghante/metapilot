@@ -57,7 +57,7 @@ Tenant configurations (`TenantConfig` model) store sensitive API credentials, in
 
 ### Cryptographic Implementation
 Secrets are encrypted at rest using **Fernet symmetric encryption** (`cryptography.fernet.Fernet`), which uses:
-- **AES-128 in CBC mode** with a 128-bit key for encryption.
+- **AES-256 in CBC mode** with a 256-bit key for encryption.
 - **HMAC using SHA256** for data authentication and integrity.
 
 ```python

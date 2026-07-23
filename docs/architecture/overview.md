@@ -75,7 +75,7 @@ metapilot/
 │   │   ├── hooks/                # Custom React hooks (useAuth, useInbox, useWebSocket)
 │   │   └── lib/                  # Utilities & API client
 ├── services/
-│   └── api/                      # Backend Service (Django 6.0 Modular Monolith)
+│   └── api/                      # Backend Service (Django 5.0 Modular Monolith)
 │       ├── core/                 # Settings, ASGI, WSGI, URLs configuration
 │       ├── users/                # Custom User model & authentication
 │       ├── tenants/              # Multi-tenancy, Agencies, Encryption, Audit Logs
@@ -100,6 +100,6 @@ metapilot/
 
 1. **Next.js 16 Web Application**: Rendered with Turbopack, providing dashboard pages for Client management, User management, Broadcast creation, Template builder, Realtime Chat Inbox, and Audit logs.
 2. **Daphne ASGI Server**: High-throughput async server handling both HTTP REST requests and long-lived WebSocket connections on port 8000.
-3. **Django 6 REST API**: Modular Django applications providing RESTful endpoints, JWT validation, and RBAC permissions.
+3. **Django 5 REST API**: Modular Django applications providing RESTful endpoints, JWT validation, and RBAC permissions.
 4. **Django Channels & Redis**: Handles live WebSocket connections under `/ws/inbox/<tenant_id>/`, broadcasting messages across agents instantly.
 5. **Celery Worker & Beat Engine**: Asynchronous job runner executing scheduled broadcasts, webhook retries, and AI context processing.

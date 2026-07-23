@@ -31,7 +31,7 @@ POST /api/auth/logout/
 
 ### WhatsApp API Token Encryption
 
-All tenant WhatsApp API tokens are encrypted at rest using **Fernet** (AES-128-CBC + HMAC-SHA256):
+All tenant WhatsApp API tokens are encrypted at rest using **Fernet** (AES-256-CBC + HMAC-SHA256):
 
 ```python
 from cryptography.fernet import Fernet

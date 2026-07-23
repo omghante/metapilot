@@ -55,4 +55,4 @@ graph TD
 ## 3. Key Rotation & Emergency Response
 
 - **Fernet Encryption Key Rotation**: Executed via operational runbook [rotate-fernet-keys.md](operations/runbooks/rotate-fernet-keys.md).
-- **Security Incident Escalation**: Follow policies outlined in [SECURITY.md](file:///run/media/omghante/storage1/Github@omghante/metapilot/SECURITY.md).
+- **Security Incident Escalation**: Follow policies outlined in [SECURITY.md](../../SECURITY.md).

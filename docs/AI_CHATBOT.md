@@ -46,7 +46,7 @@ User asks: "How do I schedule a campaign?"
 ┌───────────────────────────────────────────▼──┐
 │  Step 3: AI Fallback (OpenRouter)             │
 │  Send question + platform context to LLM      │
-│  Model: meta-llama/llama-4-scout OR           │
+│  Model: stepfun/step-3.5-flash OR              │
 │         google/gemini-2.5-flash               │
 │  Get AI-generated answer                       │
 └──────────────────────────────────────────────┘
@@ -123,7 +123,7 @@ def get_ai_response(question, context_snippets):
             "Content-Type": "application/json"
         },
         json={
-            "model": "meta-llama/llama-4-scout",
+            "model": "stepfun/step-3.5-flash",
             "messages": [
                 {"role": "system", "content": system_prompt},
                 {"role": "user", "content": f"Context: {context_snippets}\n\nQuestion: {question}"}
@@ -187,7 +187,7 @@ WA_CHATBOT_ENABLED = True?
 │  1. Load conversation history (last 10 msgs)   │
 │  2. Build system prompt with business context   │
 │  3. Select AI model based on message type:      │
-│     • Text → meta-llama/llama-4-scout          │
+│     • Text → stepfun/step-3.5-flash            │
 │     • Image → openai/gpt-4o (vision)           │
 │  4. Call OpenRouter API                          │
 │  5. Return generated reply                       │
@@ -305,8 +305,8 @@ This allows per-tenant chatbot configuration without sharing Meta webhook endpoi
 
 | Use Case | Model | Why |
 |----------|-------|-----|
-| Platform help (text) | meta-llama/llama-4-scout | Fast, cost-effective for simple Q&A |
-| WA text replies | meta-llama/llama-4-scout | Good conversation ability, low latency |
+| Platform help (text) | stepfun/step-3.5-flash | Fast, cost-effective for simple Q&A |
+| WA text replies | stepfun/step-3.5-flash | Good conversation ability, low latency |
 | Image analysis | openai/gpt-4o | Best vision capabilities available |
 | Fallback | google/gemini-2.5-flash | If primary model is down |
 

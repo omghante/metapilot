@@ -15,7 +15,7 @@ Alphabetical glossary of technical terms, domain concepts, and abbreviations.
 - **Celery Beat**: A periodic task scheduler daemon that dispatches cron jobs into Redis task queues.
 
 ### F
-- **Fernet**: A symmetric encryption specification (`cryptography.fernet.Fernet`) using AES-128 in CBC mode with HMAC SHA-256 for secret encryption.
+- **Fernet**: A symmetric encryption specification (`cryptography.fernet.Fernet`) using AES-256 in CBC mode with HMAC SHA-256 for secret encryption.
 
 ### H
 - **HSM (Highly Structured Message)**: Pre-approved WhatsApp message templates containing placeholders used for marketing and utility broadcasts.
