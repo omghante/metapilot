@@ -353,8 +353,8 @@ class DataDeletionRequest(models.Model):
 3. Campaign data and results
 4. Media assets
 5. Analytics records
-6. ✗ Audit logs are **preserved** (legal requirement)
-7. ✗ Tenant record is **preserved** (billing records)
+6.  Audit logs are **preserved** (legal requirement)
+7.  Tenant record is **preserved** (billing records)
 
 ### Data Export
 

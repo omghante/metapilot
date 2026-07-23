@@ -26,8 +26,25 @@ DEBUG = os.getenv('DEBUG', 'True').lower() in ('true', '1', 'yes')
 
 ALLOWED_HOSTS = [h.strip() for h in os.getenv('ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',') if h.strip()]
 
+from cryptography.fernet import Fernet
+
+DEFAULT_DEV_FERNET_KEY = 'KHS39TFFYZFLCfUNv1NNbPRZN2C1w7FKYmsl4ZcJ-Ok='
+
 # Encryption key for tenant secrets (Fernet)
-FERNET_KEY = os.getenv('FERNET_KEY', '')
+raw_fernet_key = os.getenv('FERNET_KEY', '').strip()
+if raw_fernet_key:
+    try:
+        Fernet(raw_fernet_key.encode() if isinstance(raw_fernet_key, str) else raw_fernet_key)
+        FERNET_KEY = raw_fernet_key
+    except Exception:
+        if not DEBUG:
+            raise ValueError('FERNET_KEY environment variable must be 32 url-safe base64-encoded bytes.')
+        FERNET_KEY = DEFAULT_DEV_FERNET_KEY
+else:
+    if not DEBUG:
+        raise ValueError('FERNET_KEY environment variable is required in production')
+    FERNET_KEY = DEFAULT_DEV_FERNET_KEY
+
 OPENROUTER_API_KEY = os.getenv('OPENROUTER_API_KEY', '')
 
 # WhatsApp Chatbot Configuration
@@ -50,9 +67,6 @@ WA_CHATBOT_FALLBACK_MESSAGE = os.getenv(
 
 # Webhook Configuration
 WEBHOOK_BASE_URL = os.getenv('WEBHOOK_BASE_URL', '')
-
-if not FERNET_KEY and not DEBUG:
-    raise ValueError('FERNET_KEY environment variable is required in production')
 
 # Application definition
 INSTALLED_APPS = [

@@ -27,6 +27,9 @@ case "${1:-all}" in
       --loglevel=info
     ;;
   all)
+    echo "→ Installing backend dependencies..."
+    pip install -q -r requirements.txt
+
     echo "→ Running migrations..."
     python manage.py migrate --no-input
 

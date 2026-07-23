@@ -28,7 +28,7 @@ So the `inbox` app is a **denormalized, real-time-optimized layer** on top of me
 │                                                        │
 │  Events received:                                      │
 │  • new_message → append to chat                        │
-│  • status_update → update ✓✓ indicators               │
+│  • status_update → update  indicators               │
 │  • conversation_update → update sidebar list           │
 └──────────────────────┬────────────────────────────────┘
                        │ WebSocket
@@ -233,7 +233,7 @@ def emit_new_message(tenant_id, message_data):
     )
 
 def emit_status_update(tenant_id, status_data):
-    """Broadcast message status change (✓ → ✓✓ → blue ✓✓)"""
+    """Broadcast message status change ( →  → blue )"""
     async_to_sync(channel_layer.group_send)(
         f"inbox_{tenant_id}",
         {
@@ -444,7 +444,7 @@ ws.onmessage = (event) => {
             break;
             
         case 'status_update':
-            // Update message status indicators (✓ → ✓✓)
+            // Update message status indicators ( → )
             updateMessageStatus(data.meta_message_id, data.status);
             break;
             

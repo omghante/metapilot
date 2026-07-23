@@ -1,209 +1,103 @@
 # Contributing to MetaPilot
 
-Thank you for contributing to MetaPilot! This document covers everything you need to get started.
+Thank you for your interest in contributing to MetaPilot! MetaPilot is a high-performance Multi-Tenant SaaS platform for WhatsApp Marketing, AI Auto-Responders, and Realtime Messaging.
 
----
-
-## Table of Contents
-
-- [Code of Conduct](#code-of-conduct)
-- [Getting Started](#getting-started)
-- [Development Workflow](#development-workflow)
-- [Branch Naming](#branch-naming)
-- [Commit Convention](#commit-convention)
-- [Pull Request Process](#pull-request-process)
-- [Code Standards](#code-standards)
-- [Testing Requirements](#testing-requirements)
+This guide outlines our development standards, workflow, and expectations for contributions.
 
 ---
 
 ## Code of Conduct
 
-All contributors must follow our [Code of Conduct](./CODE_OF_CONDUCT.md). Be respectful and constructive.
+All contributors are expected to adhere to our [Code of Conduct](file:///run/media/omghante/storage1/Github@omghante/metapilot/CODE_OF_CONDUCT.md). Please maintain a welcoming, respectful, and inclusive environment.
 
 ---
 
-## Getting Started
+## Development Setup
 
-### Prerequisites
+1. **Fork & Clone** the repository:
+   ```bash
+   git clone https://github.com/<your-username>/metapilot.git
+   cd metapilot
+   ```
 
-| Tool | Minimum Version |
-|---|---|
-| Python | 3.12+ |
-| Node.js | 20+ |
-| Docker | 24+ |
-| Redis | 7+ |
-| PostgreSQL | 16+ |
+2. **Backend Setup (`services/api`)**:
+   ```bash
+   cd services/api
+   python -m venv .venv
+   source .venv/bin/activate
+   pip install -r requirements.txt
+   python scripts/generate_fernet_key.py --write-env
+   python manage.py migrate
+   python scripts/create_superadmin.py
+   ```
 
-### Setup
-
-```bash
-git clone https://github.com/omghante/metapilot.git
-cd metapilot
-make setup
-make dev
-```
-
-See [docs/onboarding/](./docs/onboarding/) for detailed environment setup.
-
----
-
-## Development Workflow
-
-1. Fork the repository
-2. Create a feature branch from `develop`
-3. Make your changes with tests
-4. Run `make lint` and `make test`
-5. Submit a Pull Request targeting `develop`
-
-> **Note:** Never PR directly to `main`. All changes go through `develop` first.
+3. **Frontend Setup (`apps`)**:
+   ```bash
+   cd ../apps
+   yarn install
+   yarn dev
+   ```
 
 ---
 
-## Branch Naming
+## Branching Strategy & Git Workflow
 
-```
-feature/<short-description>      # New feature
-fix/<issue-number>-<description> # Bug fix
-chore/<description>              # Tooling, CI, docs
-refactor/<module>-<description>  # Code refactoring
-hotfix/<description>             # Production hotfix
-```
+- **`main`**: Production-ready stable branch.
+- **Feature Branches**: Name branches with standard prefixes:
+  - `feat/<feature-name>` for new features
+  - `fix/<bug-name>` for bug fixes
+  - `docs/<doc-topic>` for documentation updates
+  - `refactor/<component>` for refactoring
 
-**Examples:**
-```
-feature/inbox-file-attachments
-fix/42-campaign-contact-dedup
-chore/update-celery-to-5.4
-refactor/messaging-views-split
-```
+### Commit Message Conventions
 
----
-
-## Commit Convention
-
-Follow [Conventional Commits](https://www.conventionalcommits.org/):
-
-```
-<type>(<scope>): <short description>
+We follow Conventional Commits format:
+```text
+<type>(<scope>): <short summary>
 
 [optional body]
-
-[optional footer]
 ```
-
-### Types
-
-| Type | When to use |
-|---|---|
-| `feat` | New feature |
-| `fix` | Bug fix |
-| `docs` | Documentation only |
-| `style` | Formatting, no logic change |
-| `refactor` | Code restructure, no feature/fix |
-| `test` | Adding or updating tests |
-| `chore` | Build, CI, tooling changes |
-| `perf` | Performance improvement |
-
-**Examples:**
-```
-feat(scheduler): add token-bucket rate limiter per phone number
-fix(inbox): websocket disconnect not closing consumer properly
-docs(api): add OpenAPI examples for campaign endpoints
-refactor(campaigns): split views.py into domain sub-modules
-```
+**Types**: `feat`, `fix`, `docs`, `style`, `refactor`, `test`, `chore`.
+**Example**: `feat(scheduler): add token bucket rate limiting for broadcast jobs`
 
 ---
 
-## Pull Request Process
+## Coding Standards
 
-1. Fill in the PR template completely
-2. Ensure CI passes (lint, tests, build)
-3. Add/update tests for all changed code
-4. Request review from at least one maintainer
-5. Squash and merge after approval
-
-### PR Checklist
-
-- [ ] Tests added or updated
-- [ ] `make lint` passes
-- [ ] `make test` passes
-- [ ] Documentation updated (if applicable)
-- [ ] Migration files included (if model changes)
-- [ ] `.env.example` updated (if new env vars)
+- **Python (Backend)**:
+  - PEP 8 compliant, type hints enforced where applicable.
+  - Formatted with `ruff` / `black`.
+  - Mandatory unit tests for any new business logic or model changes.
+- **TypeScript / Next.js (Frontend)**:
+  - Strict TypeScript mode enabled.
+  - ESLint and Prettier for code formatting.
+  - No ad-hoc Tailwind classes if CSS design tokens exist; keep components modular.
 
 ---
 
-## Code Standards
+## Running Tests
 
-### Python (Backend — `apps/api/`)
-
-- **Formatter**: `ruff format`
-- **Linter**: `ruff check`
-- **Type checker**: `mypy`
-- **Max line length**: 100
-- **Max file length**: 500 lines (split larger files)
-- **No bare `except:`** — always catch specific exceptions
-- **No `print()`** in production code — use `logging`
+Before submitting a Pull Request, ensure all backend and frontend tests pass:
 
 ```bash
-# Run from apps/api/
-ruff check .
-ruff format .
-mypy .
-```
+# Backend unit tests
+cd services/api
+python manage.py test
 
-### TypeScript (Frontend — `apps/`)
+# Pytest suite
+pytest tests/unit/
 
-- **Formatter**: Prettier
-- **Linter**: ESLint (Next.js config)
-- **Max line length**: 100
-- **Max file length**: 400 lines
-- **No `any` types** unless absolutely unavoidable
-- **Prefer named exports** over default exports for components
-
-```bash
-# Run from apps/
+# Frontend linter & build check
+cd ../apps
 yarn lint
-yarn tsc --noEmit
-```
-
-### File Size Guidelines
-
-| Type | Max Lines |
-|---|---|
-| Django views | 200 per file (split into sub-modules) |
-| React components | 300 per file |
-| Service classes | 300 per file |
-| Utility functions | 100 per file |
-
----
-
-## Testing Requirements
-
-| Layer | Minimum Coverage |
-|---|---|
-| Django views | 80% |
-| Service classes | 90% |
-| Utility functions | 95% |
-| React components | Key interactions |
-
-### Backend Tests
-
-```bash
-cd apps/api
-pytest --cov=. -v
-```
-
-### Frontend Tests
-
-```bash
-cd apps
-yarn test
+yarn build
 ```
 
 ---
 
-## Questions?
+## Pull Request Guidelines
 
-Open a [GitHub Discussion](https://github.com/omghante/metapilot/discussions) for questions, or an [Issue](https://github.com/omghante/metapilot/issues) for bugs.
+1. Ensure your branch is up-to-date with `main`.
+2. Include a clear description of changes, context, and motivation.
+3. Link relevant issues or task IDs.
+4. Ensure all automated CI checks pass.

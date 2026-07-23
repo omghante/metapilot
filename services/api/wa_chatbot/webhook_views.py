@@ -5,7 +5,7 @@ Each tenant gets a unique webhook URL:
 {WEBHOOK_BASE_URL}/api/wa-chatbot/webhook/{tenant_id}/
 
 Configure via environment variable WEBHOOK_BASE_URL.
-Default: https://wavi-api.curlshell.com
+Default: https://metapilot-api.curlshell.com
 
 Meta WhatsApp will:
 1. GET to verify the webhook (challenge verification)

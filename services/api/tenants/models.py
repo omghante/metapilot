@@ -266,10 +266,15 @@ class TenantConfig(models.Model):
     @staticmethod
     def get_fernet():
         """Get Fernet instance for encryption/decryption."""
-        key = settings.FERNET_KEY
+        key = getattr(settings, 'FERNET_KEY', '')
         if isinstance(key, str):
             key = key.encode()
-        return Fernet(key)
+        try:
+            return Fernet(key)
+        except (ValueError, TypeError):
+            if getattr(settings, 'DEBUG', False):
+                return Fernet(b'KHS39TFFYZFLCfUNv1NNbPRZN2C1w7FKYmsl4ZcJ-Ok=')
+            raise
     
     def set_value(self, plain_value: str):
         """Encrypt and store a value."""

@@ -8,19 +8,19 @@
 
 | Variable | Required | Default | Purpose |
 |----------|----------|---------|---------|
-| `SECRET_KEY` | ✅ | — | Django secret key for token signing |
-| `DEBUG` | ❌ | `True` | Enable debug mode |
-| `ALLOWED_HOSTS` | ✅ (prod) | `*` | Comma-separated allowed hostnames |
-| `DATABASE_URL` | ✅ | — | PostgreSQL connection string |
-| `CELERY_BROKER_URL` | ✅ | — | Redis URL for Celery task queue |
-| `CHANNEL_REDIS_URL` | ✅ | — | Redis URL for WebSocket channel layer |
-| `FERNET_KEY` | ✅ | — | AES-256 encryption key for API credentials |
-| `OPENROUTER_API_KEY` | ❌ | — | AI chatbot API key |
-| `META_APP_ID` | ❌ | — | Meta (Facebook) App ID |
-| `META_APP_SECRET` | ❌ | — | Meta App Secret |
-| `WEBHOOK_BASE_URL` | ❌ | — | Public URL for webhook callbacks |
-| `WA_CHATBOT_ENABLED` | ❌ | `False` | Enable WhatsApp auto-reply chatbot |
-| `CORS_ALLOWED_ORIGINS` | ❌ | `http://localhost:3000` | Allowed frontend origins |
+| `SECRET_KEY` |  | — | Django secret key for token signing |
+| `DEBUG` |  | `True` | Enable debug mode |
+| `ALLOWED_HOSTS` |  (prod) | `*` | Comma-separated allowed hostnames |
+| `DATABASE_URL` |  | — | PostgreSQL connection string |
+| `CELERY_BROKER_URL` |  | — | Redis URL for Celery task queue |
+| `CHANNEL_REDIS_URL` |  | — | Redis URL for WebSocket channel layer |
+| `FERNET_KEY` |  | — | AES-256 encryption key for API credentials |
+| `OPENROUTER_API_KEY` |  | — | AI chatbot API key |
+| `META_APP_ID` |  | — | Meta (Facebook) App ID |
+| `META_APP_SECRET` |  | — | Meta App Secret |
+| `WEBHOOK_BASE_URL` |  | — | Public URL for webhook callbacks |
+| `WA_CHATBOT_ENABLED` |  | `False` | Enable WhatsApp auto-reply chatbot |
+| `CORS_ALLOWED_ORIGINS` |  | `http://localhost:3000` | Allowed frontend origins |
 
 ---
 
